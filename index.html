@@ -1,3 +1,8 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Пульт подсветки</title>
 <meta name="claude:search" content="Веб-пульт для светодиодной ленты с контроллером MELK или ELK-BLEDOM по Bluetooth. Режимы свеча, камин, дыхание, закат, радуга, пульс, северное сияние, океан, гроза, ползунки яркости и скорости. Без ленты работает как демо-превью контура. Похоже на приложение LotusLamp.">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -15,6 +20,8 @@
   --ok:#43d17a;
   --bad:#ff5d5d;
   --glow:#ff7a1a;
+  --glow-a:rgba(255,122,26,.7);
+  --glow-b:rgba(255,122,26,.38);
   --font-body:'Manrope',system-ui,-apple-system,'Segoe UI',sans-serif;
   --font-display:'Unbounded','Manrope',system-ui,sans-serif;
   color-scheme:dark;
@@ -22,6 +29,7 @@
 *{box-sizing:border-box}
 html,body{height:auto}
 body{
+  margin:0;
   background:var(--bg);color:var(--fg);font:15px/1.45 var(--font-body);
   padding-block:20px 40px;
   padding-left:max(16px,env(safe-area-inset-left,0px));
@@ -44,7 +52,7 @@ h1{font:600 17px/1.2 var(--font-display);margin:0;letter-spacing:-.01em}
 }
 .wall{
   width:70%;height:68%;background:#0d0f12;border-radius:3px;
-  box-shadow:0 0 0 2px var(--glow),0 0 22px 6px color-mix(in srgb,var(--glow) 70%,transparent),0 0 90px 24px color-mix(in srgb,var(--glow) 38%,transparent);
+  box-shadow:0 0 0 2px var(--glow),0 0 22px 6px var(--glow-a),0 0 90px 24px var(--glow-b);
   display:grid;place-items:end start;padding:12px;
 }
 .modeName{font:500 11px/1 var(--font-display);color:#4a525c;text-transform:uppercase;letter-spacing:.12em}
@@ -52,7 +60,7 @@ h1{font:600 17px/1.2 var(--font-display);margin:0;letter-spacing:-.01em}
   position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:50%;
   border:1px solid var(--line);background:var(--panel-2);color:var(--fg);display:grid;place-items:center;cursor:pointer;
 }
-.power[aria-pressed="true"]{color:var(--glow);border-color:color-mix(in srgb,var(--glow) 60%,var(--line))}
+.power[aria-pressed="true"]{color:var(--ember);border-color:var(--ember)}
 .power svg{width:20px;height:20px}
 
 button{font:inherit;color:inherit}
@@ -75,14 +83,14 @@ h2{font:600 11px/1 var(--font-display);text-transform:uppercase;letter-spacing:.
 .mode i{width:26px;height:26px;border-radius:8px;flex:none}
 .mode b{font-weight:600;font-size:14px;display:block;line-height:1.2}
 .mode small{color:var(--mute);font-size:11.5px;display:block;line-height:1.25}
-.mode[aria-pressed="true"]{border-color:var(--glow);background:var(--panel-2);box-shadow:0 0 0 1px var(--glow) inset}
+.mode[aria-pressed="true"]{border-color:var(--ember);background:var(--panel-2);box-shadow:0 0 0 1px var(--ember) inset}
 .mode:focus-visible,.connect:focus-visible,.power:focus-visible,.link:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 
 .sliders{display:flex;flex-direction:column;gap:16px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
 .row{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center}
 .row label{font-weight:600;font-size:14px}
 .row output{color:var(--mute);font-variant-numeric:tabular-nums;font-size:13px}
-.row input[type=range]{grid-column:1/-1;width:100%;height:28px;margin:0;accent-color:var(--glow)}
+.row input[type=range]{grid-column:1/-1;width:100%;height:28px;margin:0;accent-color:var(--ember)}
 .colorRow{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .colorRow label{font-weight:600;font-size:14px}
 .colorRow input{width:64px;height:36px;border:1px solid var(--line);background:var(--panel-2);border-radius:10px;padding:3px}
@@ -94,7 +102,8 @@ h2{font:600 11px/1 var(--font-display);text-transform:uppercase;letter-spacing:.
 .toast.show{opacity:1}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
-
+</head>
+<body>
 <div class="wrap">
   <header>
     <h1>Пульт подсветки</h1>
@@ -110,6 +119,7 @@ h2{font:600 11px/1 var(--font-display);text-transform:uppercase;letter-spacing:.
 
   <button class="connect" id="connect">Подключить ленту</button>
   <p class="msg" id="msg" hidden></p>
+  <button class="link" id="all" type="button">Не вижу ленту в списке</button>
 
   <section>
     <h2>Режимы</h2>
@@ -241,7 +251,10 @@ h2{font:600 11px/1 var(--font-display);text-transform:uppercase;letter-spacing:.
     var k=m>0?255/m:0;
     var vis=m>0?Math.max(.12,Math.pow(m/255,0.6)):0;
     var r=Math.round(rgb[0]*k*vis),g=Math.round(rgb[1]*k*vis),b=Math.round(rgb[2]*k*vis);
-    root.style.setProperty('--glow','rgb('+r+','+g+','+b+')');
+    var c=r+','+g+','+b;
+    root.style.setProperty('--glow','rgb('+c+')');
+    root.style.setProperty('--glow-a','rgba('+c+','+(0.7*vis).toFixed(2)+')');
+    root.style.setProperty('--glow-b','rgba('+c+','+(0.38*vis).toFixed(2)+')');
   }
 
   /* ---------- bluetooth ---------- */
@@ -312,7 +325,7 @@ h2{font:600 11px/1 var(--font-display);text-transform:uppercase;letter-spacing:.
       if(n==='NotFoundError'){showMsg('')}
       else if(n==='SecurityError'||n==='NotAllowedError'){showMsg('Браузер не дал доступ к Bluetooth. Открой страницу в Bluefy (iPhone) или Chrome (Android), не внутри чата.',true)}
       else if(e&&e.message==='nochar'){showMsg('Подключился, но не нашёл канал команд. Напиши Claude название контроллера, подгоню под него.',true)}
-      else{showMsg('Не получилось подключиться. Закрой LotusLamp X, включи ленту в розетку и попробуй ещё раз.',true)}
+      else{showMsg('Не получилось подключиться ('+(n||'ошибка')+': '+((e&&e.message)||'без описания')+'). Закрой LotusLamp X, выдерни ленту из розетки на 5 секунд, включи и попробуй ещё раз.',true)}
     }finally{b.disabled=false}
   }
   function disconnect(){
@@ -350,9 +363,11 @@ h2{font:600 11px/1 var(--font-display);text-transform:uppercase;letter-spacing:.
   $('#power').addEventListener('click',function(){
     st.on=!st.on;this.setAttribute('aria-pressed',st.on?'true':'false');
     sendPower(st.on);
+    $('#mname').textContent=st.on?MODES.filter(function(x){return x.id===st.mode})[0].name:'Выключено';
     toast(st.on?'Включено':'Выключено');
   });
   $('#connect').addEventListener('click',function(){st.char?disconnect():connect(false)});
+  $('#all').addEventListener('click',function(){if(!st.char)connect(true)});
   /* long press on connect: show every nearby device */
   var lp;
   $('#connect').addEventListener('pointerdown',function(){if(st.char)return;lp=setTimeout(function(){lp=null;connect(true)},900)});
@@ -371,3 +386,5 @@ h2{font:600 11px/1 var(--font-display);text-transform:uppercase;letter-spacing:.
   requestAnimationFrame(frame);
 })();
 </script>
+</body>
+</html>
