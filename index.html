@@ -1,0 +1,373 @@
+<title>Пульт подсветки</title>
+<meta name="claude:search" content="Веб-пульт для светодиодной ленты с контроллером MELK или ELK-BLEDOM по Bluetooth. Режимы свеча, камин, дыхание, закат, радуга, пульс, северное сияние, океан, гроза, ползунки яркости и скорости. Без ленты работает как демо-превью контура. Похоже на приложение LotusLamp.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Unbounded:wght@500;600&display=swap">
+<style>
+/* Layout: one column phone remote. Wall preview on top, mode grid, then sliders. The glowing contour is the only saturated element; everything else stays graphite. */
+:root{
+  --bg:#0a0c0f;
+  --panel:#12161b;
+  --panel-2:#181d24;
+  --line:#242b34;
+  --fg:#e9edf2;
+  --mute:#8993a0;
+  --ember:#ff7a1a;
+  --ok:#43d17a;
+  --bad:#ff5d5d;
+  --glow:#ff7a1a;
+  --font-body:'Manrope',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-display:'Unbounded','Manrope',system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:auto}
+body{
+  background:var(--bg);color:var(--fg);font:15px/1.45 var(--font-body);
+  padding-block:20px 40px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  -webkit-tap-highlight-color:transparent;
+}
+.wrap{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font:600 17px/1.2 var(--font-display);margin:0;letter-spacing:-.01em}
+.status{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:13px;min-width:0}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mute);flex:none}
+.dot.live{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.dot.wait{background:var(--ember)}
+.status span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* wall preview */
+.stage{
+  position:relative;border-radius:20px;background:#07090b;border:1px solid var(--line);
+  aspect-ratio:4/3;max-width:100%;overflow:hidden;display:grid;place-items:center;
+}
+.wall{
+  width:70%;height:68%;background:#0d0f12;border-radius:3px;
+  box-shadow:0 0 0 2px var(--glow),0 0 22px 6px color-mix(in srgb,var(--glow) 70%,transparent),0 0 90px 24px color-mix(in srgb,var(--glow) 38%,transparent);
+  display:grid;place-items:end start;padding:12px;
+}
+.modeName{font:500 11px/1 var(--font-display);color:#4a525c;text-transform:uppercase;letter-spacing:.12em}
+.power{
+  position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:50%;
+  border:1px solid var(--line);background:var(--panel-2);color:var(--fg);display:grid;place-items:center;cursor:pointer;
+}
+.power[aria-pressed="true"]{color:var(--glow);border-color:color-mix(in srgb,var(--glow) 60%,var(--line))}
+.power svg{width:20px;height:20px}
+
+button{font:inherit;color:inherit}
+.connect{
+  display:flex;gap:10px;align-items:center;justify-content:center;width:100%;
+  min-height:50px;border-radius:14px;border:0;background:var(--ember);color:#1a0d02;font-weight:700;font-size:15px;cursor:pointer;
+}
+.connect[disabled]{opacity:.6}
+.connect.ok{background:var(--panel-2);color:var(--fg);border:1px solid var(--line)}
+.link{background:none;border:0;color:var(--mute);font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:6px 0;align-self:center}
+.msg{margin:0;padding:12px 14px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:13.5px;color:var(--fg)}
+.msg.bad{border-color:color-mix(in srgb,var(--bad) 55%,var(--line))}
+
+h2{font:600 11px/1 var(--font-display);text-transform:uppercase;letter-spacing:.14em;color:var(--mute);margin:0 0 10px}
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mode{
+  display:flex;align-items:center;gap:12px;min-height:54px;padding:10px 12px;border-radius:14px;cursor:pointer;
+  background:var(--panel);border:1px solid var(--line);text-align:left;min-width:0;
+}
+.mode i{width:26px;height:26px;border-radius:8px;flex:none}
+.mode b{font-weight:600;font-size:14px;display:block;line-height:1.2}
+.mode small{color:var(--mute);font-size:11.5px;display:block;line-height:1.25}
+.mode[aria-pressed="true"]{border-color:var(--glow);background:var(--panel-2);box-shadow:0 0 0 1px var(--glow) inset}
+.mode:focus-visible,.connect:focus-visible,.power:focus-visible,.link:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+
+.sliders{display:flex;flex-direction:column;gap:16px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.row{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center}
+.row label{font-weight:600;font-size:14px}
+.row output{color:var(--mute);font-variant-numeric:tabular-nums;font-size:13px}
+.row input[type=range]{grid-column:1/-1;width:100%;height:28px;margin:0;accent-color:var(--glow)}
+.colorRow{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.colorRow label{font-weight:600;font-size:14px}
+.colorRow input{width:64px;height:36px;border:1px solid var(--line);background:var(--panel-2);border-radius:10px;padding:3px}
+
+.how{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;color:var(--mute);font-size:13.5px}
+.how ol{margin:8px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.how strong{color:var(--fg);font-weight:600}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));max-width:calc(100% - 32px);background:var(--panel-2);border:1px solid var(--line);padding:10px 14px;border-radius:12px;font-size:13.5px;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:1}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Пульт подсветки</h1>
+    <div class="status"><i class="dot" id="dot"></i><span id="stxt">Демо, ленты нет</span></div>
+  </header>
+
+  <div class="stage" aria-label="Превью контура">
+    <div class="wall"><span class="modeName" id="mname">Свеча</span></div>
+    <button class="power" id="power" aria-pressed="true" aria-label="Включить или выключить">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.6a8 8 0 1 0 11.4 0"/></svg>
+    </button>
+  </div>
+
+  <button class="connect" id="connect">Подключить ленту</button>
+  <p class="msg" id="msg" hidden></p>
+
+  <section>
+    <h2>Режимы</h2>
+    <div class="modes" id="modes"></div>
+  </section>
+
+  <section class="sliders" aria-label="Настройки">
+    <div class="row"><label for="bright">Яркость</label><output id="o-bright">80%</output><input id="bright" type="range" min="2" max="100" value="80"></div>
+    <div class="row"><label for="speed">Скорость</label><output id="o-speed">50%</output><input id="speed" type="range" min="1" max="100" value="50"></div>
+    <div class="row"><label for="vivid">Живость пламени</label><output id="o-vivid">60%</output><input id="vivid" type="range" min="0" max="100" value="60"></div>
+    <div class="colorRow"><label for="color">Свой цвет (Дыхание, Пульс, Цвет)</label><input id="color" type="color" value="#ff7a1a"></div>
+  </section>
+
+  <section class="how">
+    <h2>Как подключить</h2>
+    <ol>
+      <li><strong>Закрой LotusLamp X полностью</strong> (смахни из переключателя). Лента держит одно соединение.</li>
+      <li>Открой эту страницу в <strong>Bluefy</strong> на iPhone или в Chrome на Android.</li>
+      <li>Жми «Подключить ленту» и выбирай MELK-OF21.</li>
+    </ol>
+    <p style="margin:10px 0 0">Эффекты считает телефон, поэтому экран должен оставаться включённым. Иначе лента замрёт на последнем цвете.</p>
+  </section>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  var $=function(s){return document.querySelector(s)};
+  var clamp=function(x,a,b){a=a===undefined?0:a;b=b===undefined?1:b;return Math.max(a,Math.min(b,x))};
+  var lerp=function(a,b,k){return a+(b-a)*k};
+
+  var MODES=[
+    {id:'candle',name:'Свеча',hint:'плавное мерцание',grad:'linear-gradient(160deg,#ff9a2a,#c02a00)'},
+    {id:'fire',name:'Камин',hint:'живой огонь',grad:'linear-gradient(160deg,#ffd23a,#e03000)'},
+    {id:'breathe',name:'Дыхание',hint:'мягкая пульсация',grad:'linear-gradient(160deg,#6a7cff,#2a2f7a)'},
+    {id:'sunset',name:'Закат',hint:'медленный переход',grad:'linear-gradient(160deg,#ff7a30,#7a1fb0)'},
+    {id:'rainbow',name:'Радуга',hint:'круг по цветам',grad:'linear-gradient(135deg,#ff3b3b,#ffd23a,#3bff7a,#3b8bff,#c03bff)'},
+    {id:'pulse',name:'Пульс',hint:'удар сердца',grad:'linear-gradient(160deg,#ff3b5c,#7a0a22)'},
+    {id:'aurora',name:'Сияние',hint:'северное небо',grad:'linear-gradient(160deg,#3bffb0,#7a3bff)'},
+    {id:'ocean',name:'Океан',hint:'волны',grad:'linear-gradient(160deg,#3bd1ff,#0a3a8a)'},
+    {id:'storm',name:'Гроза',hint:'вспышки молний',grad:'linear-gradient(160deg,#9db4ff,#1a2250)'},
+    {id:'solid',name:'Цвет',hint:'один свой цвет',grad:'linear-gradient(160deg,#ffffff,#8a8a8a)'}
+  ];
+
+  var st={mode:'candle',on:true,bright:80,speed:50,vivid:60,color:'#ff7a1a',char:null,dev:null,busy:false,last:'',fps:20,wake:null};
+
+  /* ---------- colour helpers ---------- */
+  function hsv(h,s,v){
+    h=((h%360)+360)%360/60;var i=Math.floor(h),f=h-i,p=v*(1-s),q=v*(1-s*f),t=v*(1-s*(1-f)),r,g,b;
+    switch(i){case 0:r=v;g=t;b=p;break;case 1:r=q;g=v;b=p;break;case 2:r=p;g=v;b=t;break;case 3:r=p;g=q;b=v;break;case 4:r=t;g=p;b=v;break;default:r=v;g=p;b=q}
+    return [r*255,g*255,b*255];
+  }
+  function hex2rgb(h){var n=parseInt(h.slice(1),16);return [(n>>16)&255,(n>>8)&255,n&255]}
+  function mixc(a,b,k){return [lerp(a[0],b[0],k),lerp(a[1],b[1],k),lerp(a[2],b[2],k)]}
+  function bump(x,c,w){var d=(x-c)/w;return Math.exp(-d*d)}
+
+  /* ---------- effects: return {c:[r,g,b] 0..255, v:0..1} ---------- */
+  var S={cl:{v:.9,target:.9,next:0},fi:{v:.5,target:.5,next:0},storm:{next:3,flash:0,hold:0}};
+  var SUN=[[255,70,0],[255,120,25],[220,35,70],[110,25,150],[30,12,80]];
+
+  var FX={
+    candle:function(t,dt,sp,vi){
+      var c=S.cl;
+      if(t>=c.next){
+        var gust=Math.random()<0.08*vi;
+        c.target=gust?1-vi*(0.55+Math.random()*0.25):1-vi*0.45*Math.pow(Math.random(),1.4);
+        c.next=t+(gust?0.3:0.05+Math.random()*0.22)/sp;
+      }
+      c.v+=(c.target-c.v)*(1-Math.exp(-dt*7*sp));
+      var sh=1+0.04*vi*Math.sin(t*19*sp)+0.03*vi*Math.sin(t*33*sp+1.3);
+      var v=clamp(c.v*sh);
+      return {c:[255,50+60*v,2+10*v],v:0.22+0.78*v};
+    },
+    fire:function(t,dt,sp,vi){
+      var f=S.fi;
+      if(t>=f.next){f.target=Math.random();f.next=t+(0.03+Math.random()*0.12)/sp}
+      f.v+=(f.target-f.v)*(1-Math.exp(-dt*12*sp));
+      var k=1-vi*0.6*(1-f.v);
+      return {c:[255,22+100*f.v,10*f.v*f.v],v:0.3+0.7*k};
+    },
+    breathe:function(t,dt,sp){
+      var p=(1-Math.cos(t*sp*1.3))/2;
+      return {c:hex2rgb(st.color),v:0.05+0.95*Math.pow(p,1.4)};
+    },
+    sunset:function(t,dt,sp){
+      var u=(t*sp/45)%2;u=u>1?2-u:u;
+      var x=u*(SUN.length-1),i=Math.min(SUN.length-2,Math.floor(x));
+      return {c:mixc(SUN[i],SUN[i+1],x-i),v:0.85};
+    },
+    rainbow:function(t,dt,sp){return {c:hsv(t*sp*30,1,1),v:1}},
+    pulse:function(t,dt,sp){
+      var p=(t*sp*0.9)%1;
+      var v=bump(p,0.08,0.05)+0.65*bump(p,0.27,0.07);
+      return {c:hex2rgb(st.color),v:0.07+0.93*Math.min(1,v)};
+    },
+    aurora:function(t,dt,sp){
+      var h=170+110*(0.5+0.5*Math.sin(t*sp*0.25))+20*Math.sin(t*sp*0.7);
+      return {c:hsv(h,0.85,1),v:0.7+0.3*Math.sin(t*sp*0.6+1)};
+    },
+    ocean:function(t,dt,sp){
+      var h=185+35*Math.sin(t*sp*0.4)+10*Math.sin(t*sp*1.1);
+      return {c:hsv(h,0.95,1),v:0.55+0.45*(0.5+0.5*Math.sin(t*sp*0.9))};
+    },
+    storm:function(t,dt,sp,vi){
+      var s=S.storm;
+      if(t>=s.next){s.flash=1;s.hold=t+0.12+Math.random()*0.25;s.next=t+(2+Math.random()*6)/sp}
+      var f=0;
+      if(s.flash){
+        if(t<s.hold){f=Math.random()<0.7?1:0.2}else{s.flash=0}
+      }
+      var base=[35,55,150];
+      return {c:mixc(base,[255,255,255],f),v:0.25+0.07*Math.sin(t*sp*0.8)+0.7*f};
+    },
+    solid:function(){return {c:hex2rgb(st.color),v:1}}
+  };
+
+  function render(t,dt){
+    if(!st.on)return [0,0,0];
+    var sp=0.25+st.speed/100*1.75,vi=st.vivid/100;
+    var o=FX[st.mode](t,dt,sp,vi);
+    var s=Math.pow(clamp(o.v*st.bright/100),1.6);
+    return [Math.round(o.c[0]*s),Math.round(o.c[1]*s),Math.round(o.c[2]*s)];
+  }
+
+  /* ---------- preview ---------- */
+  var root=document.documentElement;
+  function paint(rgb){
+    var m=Math.max(rgb[0],rgb[1],rgb[2]);
+    var k=m>0?255/m:0;
+    var vis=m>0?Math.max(.12,Math.pow(m/255,0.6)):0;
+    var r=Math.round(rgb[0]*k*vis),g=Math.round(rgb[1]*k*vis),b=Math.round(rgb[2]*k*vis);
+    root.style.setProperty('--glow','rgb('+r+','+g+','+b+')');
+  }
+
+  /* ---------- bluetooth ---------- */
+  var SV=[0xfff0,0xffe5,0xffe0];
+  var PAIRS=[[0xfff0,0xfff3],[0xffe5,0xffe9],[0xffe0,0xffe1]];
+  var P_ON=[0x7e,0x04,0x04,0xf0,0x00,0x01,0xff,0x00,0xef];
+  var P_OFF=[0x7e,0x04,0x04,0x00,0x00,0x00,0xff,0x00,0xef];
+
+  function write(arr){
+    var d=Uint8Array.from(arr);
+    return st.char.writeValueWithoutResponse?st.char.writeValueWithoutResponse(d):st.char.writeValue(d);
+  }
+  async function send(rgb){
+    if(!st.char||st.busy)return;
+    var key=rgb.join(',');
+    if(key===st.last)return;
+    st.busy=true;
+    try{await write([0x7e,0x07,0x05,0x03,rgb[0],rgb[1],rgb[2],0x10,0xef]);st.last=key}
+    catch(e){/* next frame retries */}
+    finally{st.busy=false}
+  }
+  async function sendPower(on){
+    if(!st.char)return;
+    try{await write(on?P_ON:P_OFF)}catch(e){}
+    st.last='';
+  }
+
+  function setStatus(txt,cls){$('#stxt').textContent=txt;$('#dot').className='dot'+(cls?' '+cls:'')}
+  function showMsg(txt,bad){var m=$('#msg');if(!txt){m.hidden=true;return}m.hidden=false;m.textContent=txt;m.className='msg'+(bad?' bad':'')}
+  var tt;
+  function toast(txt){var t=$('#toast');t.textContent=txt;t.classList.add('show');clearTimeout(tt);tt=setTimeout(function(){t.classList.remove('show')},2600)}
+
+  function onDrop(){
+    st.char=null;st.last='';
+    setStatus('Связь потеряна','');
+    var b=$('#connect');b.textContent='Подключить ленту';b.classList.remove('ok');
+    showMsg('Лента отключилась. Нажми «Подключить ленту» ещё раз.',true);
+  }
+
+  async function connect(all){
+    var b=$('#connect');
+    if(!navigator.bluetooth){
+      showMsg('Тут Bluetooth не работает. На iPhone открой страницу в браузере Bluefy, на Android в Chrome. Пока это демо-превью.',true);
+      return;
+    }
+    b.disabled=true;showMsg('');setStatus('Ищу ленту…','wait');
+    try{
+      var opts=all?{acceptAllDevices:true,optionalServices:SV}
+                  :{filters:[{namePrefix:'MELK'},{namePrefix:'ELK'},{namePrefix:'LED'}],optionalServices:SV};
+      var dev=await navigator.bluetooth.requestDevice(opts);
+      dev.addEventListener('gattserverdisconnected',onDrop);
+      setStatus('Подключаюсь…','wait');
+      var srv=await dev.gatt.connect();
+      var ch=null;
+      for(var i=0;i<PAIRS.length&&!ch;i++){
+        try{var sv=await srv.getPrimaryService(PAIRS[i][0]);ch=await sv.getCharacteristic(PAIRS[i][1])}catch(e){}
+      }
+      if(!ch)throw new Error('nochar');
+      st.dev=dev;st.char=ch;st.last='';
+      setStatus('Лента: '+(dev.name||'подключена'),'live');
+      b.textContent='Отключить';b.classList.add('ok');
+      await sendPower(st.on);
+      keepAwake();
+    }catch(e){
+      st.char=null;
+      setStatus('Демо, ленты нет','');
+      var n=e&&e.name;
+      if(n==='NotFoundError'){showMsg('')}
+      else if(n==='SecurityError'||n==='NotAllowedError'){showMsg('Браузер не дал доступ к Bluetooth. Открой страницу в Bluefy (iPhone) или Chrome (Android), не внутри чата.',true)}
+      else if(e&&e.message==='nochar'){showMsg('Подключился, но не нашёл канал команд. Напиши Claude название контроллера, подгоню под него.',true)}
+      else{showMsg('Не получилось подключиться. Закрой LotusLamp X, включи ленту в розетку и попробуй ещё раз.',true)}
+    }finally{b.disabled=false}
+  }
+  function disconnect(){
+    try{if(st.dev&&st.dev.gatt.connected){st.dev.removeEventListener('gattserverdisconnected',onDrop);st.dev.gatt.disconnect()}}catch(e){}
+    st.char=null;st.dev=null;st.last='';
+    setStatus('Демо, ленты нет','');
+    var b=$('#connect');b.textContent='Подключить ленту';b.classList.remove('ok');
+  }
+
+  async function keepAwake(){
+    try{if(navigator.wakeLock){st.wake=await navigator.wakeLock.request('screen')}}catch(e){}
+  }
+  document.addEventListener('visibilitychange',function(){if(!document.hidden&&st.char)keepAwake()});
+
+  /* ---------- UI ---------- */
+  var box=$('#modes');
+  MODES.forEach(function(m){
+    var b=document.createElement('button');
+    b.className='mode';b.type='button';b.dataset.id=m.id;b.setAttribute('aria-pressed',m.id===st.mode?'true':'false');
+    b.innerHTML='<i style="background:'+m.grad+'"></i><span><b>'+m.name+'</b><small>'+m.hint+'</small></span>';
+    b.addEventListener('click',function(){
+      st.mode=m.id;$('#mname').textContent=m.name;
+      box.querySelectorAll('.mode').forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false')});
+      st.last='';
+    });
+    box.appendChild(b);
+  });
+
+  [['bright','bright'],['speed','speed'],['vivid','vivid']].forEach(function(p){
+    var el=$('#'+p[0]),out=$('#o-'+p[0]);
+    el.addEventListener('input',function(){st[p[1]]=+el.value;out.textContent=el.value+'%'});
+  });
+  $('#color').addEventListener('input',function(e){st.color=e.target.value});
+
+  $('#power').addEventListener('click',function(){
+    st.on=!st.on;this.setAttribute('aria-pressed',st.on?'true':'false');
+    sendPower(st.on);
+    toast(st.on?'Включено':'Выключено');
+  });
+  $('#connect').addEventListener('click',function(){st.char?disconnect():connect(false)});
+  /* long press on connect: show every nearby device */
+  var lp;
+  $('#connect').addEventListener('pointerdown',function(){if(st.char)return;lp=setTimeout(function(){lp=null;connect(true)},900)});
+  ['pointerup','pointerleave','pointercancel'].forEach(function(ev){$('#connect').addEventListener(ev,function(){clearTimeout(lp)})});
+
+  /* ---------- loop ---------- */
+  var t0=performance.now(),prev=t0,lastSend=0;
+  function frame(now){
+    var dt=Math.min(0.1,(now-prev)/1000);prev=now;
+    var t=(now-t0)/1000;
+    var rgb=render(t,dt);
+    paint(rgb);
+    if(now-lastSend>=1000/st.fps){lastSend=now;send(rgb)}
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
