@@ -119,7 +119,7 @@ h2{font:600 11px/1 var(--font-display);text-transform:uppercase;letter-spacing:.
 
   <button class="connect" id="connect">Подключить ленту</button>
   <p class="msg" id="msg" hidden></p>
-  <button class="link" id="all" type="button">Не вижу ленту в списке</button>
+  <button class="link" id="all" type="button">Искать только MELK</button>
 
   <section>
     <h2>Режимы</h2>
@@ -325,7 +325,7 @@ h2{font:600 11px/1 var(--font-display);text-transform:uppercase;letter-spacing:.
       if(n==='NotFoundError'){showMsg('')}
       else if(n==='SecurityError'||n==='NotAllowedError'){showMsg('Браузер не дал доступ к Bluetooth. Открой страницу в Bluefy (iPhone) или Chrome (Android), не внутри чата.',true)}
       else if(e&&e.message==='nochar'){showMsg('Подключился, но не нашёл канал команд. Напиши Claude название контроллера, подгоню под него.',true)}
-      else{showMsg('Не получилось подключиться ('+(n||'ошибка')+': '+((e&&e.message)||'без описания')+'). Закрой LotusLamp X, выдерни ленту из розетки на 5 секунд, включи и попробуй ещё раз.',true)}
+      else{showMsg('Не получилось подключиться ('+(n||'ошибка')+': '+((e&&e.message)||(typeof e==='string'?e:'')||(function(){try{return JSON.stringify(e)}catch(x){return String(e)}})()||'пусто')+'). Закрой LotusLamp X, выдерни ленту из розетки на 5 секунд, включи и попробуй ещё раз.',true)}
     }finally{b.disabled=false}
   }
   function disconnect(){
@@ -366,8 +366,8 @@ h2{font:600 11px/1 var(--font-display);text-transform:uppercase;letter-spacing:.
     $('#mname').textContent=st.on?MODES.filter(function(x){return x.id===st.mode})[0].name:'Выключено';
     toast(st.on?'Включено':'Выключено');
   });
-  $('#connect').addEventListener('click',function(){st.char?disconnect():connect(false)});
-  $('#all').addEventListener('click',function(){if(!st.char)connect(true)});
+  $('#connect').addEventListener('click',function(){st.char?disconnect():connect(true)});
+  $('#all').addEventListener('click',function(){if(!st.char)connect(false)});
   /* long press on connect: show every nearby device */
   var lp;
   $('#connect').addEventListener('pointerdown',function(){if(st.char)return;lp=setTimeout(function(){lp=null;connect(true)},900)});
